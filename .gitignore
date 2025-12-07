@@ -1,0 +1,43 @@
+# --- Fichiers temporaires MATLAB ---
+*.asv
+*.m~
+*.mlx.*
+*.mat
+*.slxc
+
+# — Sauvegardes et autosave —
+*.autosave
+*.mdl.autosave
+*.slx.autosave
+
+# --- Cache et dossiers générés ---
+codegen/
+slprj/
+sccprj/
+work/
+SimulinkCache/
+slprj/
+cache/
+
+# --- Fichiers temporaires d’exécution ---
+*.log
+*.mex*
+*.obj
+*.exe
+*.dll
+*.so
+
+# --- Fichiers d’environnement ou de config locale ---
+*.prj.user
+*.settings
+*.local
+
+# --- Backup OS / éditeurs ---
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+
+# --- Jupyter / Python si intégré ---
+.ipynb_checkpoints/
+__pycache__/

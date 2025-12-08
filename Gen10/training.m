@@ -6,7 +6,7 @@ configQArmRL;
 
 %% --- Open and Initialize Environment ---
 open_system(mdl);
-set_param(mdl,'SimulationMode','rapid-accelerator');
+% set_param(mdl,'SimulationMode','rapid-accelerator');
 
 simEnv = rlSimulinkEnv(mdl,agentBlk,obsInfo,actInfo);
 simEnv.ResetFcn = @localResetFcn;
@@ -14,7 +14,7 @@ simEnv.ResetFcn = @localResetFcn;
 %% --- Create TD3 Agent ---
 rng(13);
 agentOpts = rlTD3AgentOptions(...
-    SampleTime = 0.01, ...
+    SampleTime = Ts, ...
     ExperienceBufferLength = 1e8, ...
     MiniBatchSize = 128);
 
@@ -36,15 +36,18 @@ Tf = 3;
 maxSteps = ceil(Tf/Ts);
 
 trainOpts = rlTrainingOptions(...
-    MaxEpisodes = 10, ...
+    MaxEpisodes = 100, ...
     MaxStepsPerEpisode = maxSteps, ...
     ScoreAveragingWindowLength = 10, ...
     Verbose = false, ...
     Plots = "training-progress");
 
 %% --- Train ---
+x0 = 0;  
+y0 = 0;  
+z0 = 0;
 stats = train(agent, simEnv, trainOpts);
 
 %% --- Save Agent ---
 save("TrainedAgent_RobotArm.mat","agent");
-disp("🤖 Agent sauvegardé avec succès !");
+disp("Agent sauvegardé avec succès !");

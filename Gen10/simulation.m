@@ -7,6 +7,8 @@ open_system(mdl);
 
 %% --- Load Trained Agent ---
 load("TrainedAgent_RobotArm.mat", "agent");
+% load("savedTD3AgentGen10.mat", "TD3agent");
+% agent = TD3agent;
 agent.UseExplorationPolicy = false;
 
 %% --- Create Environment ---
@@ -67,14 +69,28 @@ end
 target_single = target(:,1);
 
 %% 3) Plot 3D trajectoire vs target
-figure; hold on; grid on;
-plot3(eePos(1,:), eePos(2,:), eePos(3,:), 'LineWidth', 1.5);          % trajectoire
+% eePos doit déjà être calculé (3 x N)
+N = size(eePos,2);
+
+% Génération d'un dégradé de couleurs (bleu → rouge)
+cmap = colormap(jet(N));     % Jet = bleu → rouge
+colors = cmap;               % chaque point a sa couleur
+
+figure; hold on; grid on; 
+for k = 1:N-1
+    plot3( eePos(1,k:k+1), eePos(2,k:k+1), eePos(3,k:k+1), ...
+        'Color', colors(k,:), 'LineWidth', 2);
+end
+
+% plot de la target
 plot3(target_single(1), target_single(2), target_single(3), ...
-      'r*', 'MarkerSize', 10, 'LineWidth', 2);                        % cible
-xlabel('X (m)');
-ylabel('Y (m)');
-zlabel('Z (m)');
-title('End-effector trajectory vs target');
-legend('EE trajectory','Target');
-axis equal;
-view(3);
+      'k*', 'MarkerSize', 10, 'LineWidth', 2);
+
+xlabel('X (m)'); ylabel('Y (m)'); zlabel('Z (m)');
+title('EE Trajectory to Target (color encoded over time)');
+axis equal; view(3);
+
+% Ajouter une barre de couleur pour le temps
+colormap(jet);
+cb = colorbar;
+cb.Label.String = 'Time progression';

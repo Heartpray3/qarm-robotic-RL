@@ -5,7 +5,9 @@ function in = localResetFcn(in)
     z0 = [0.1,0.1,0.1,0.1,0.4,0.2,0.2,0.055];
 
     idx = randi(numel(x0));
+    is_done = [false, false];
 
+    in = setVariable(in, "isdone", is_done);
     in = setVariable(in,"x0",x0(idx));
     in = setVariable(in,"y0",y0(idx));
     in = setVariable(in,"z0",z0(idx));

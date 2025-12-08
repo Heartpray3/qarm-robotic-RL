@@ -23,13 +23,21 @@ actUpperLimits = [ yaw_joint_limit; ...
                    wrist_joint_limit];
 
 %% --- Observation/Action Space ---
-obsInfo = rlNumericSpec([8 1]);
-actInfo = rlNumericSpec([4 1], ...
-        "LowerLimit", actLowerLimits, ...
-        "UpperLimit", actUpperLimits);
+obsInfoYaw = rlNumericSpec([2 1]);
+actInfoYaw = rlNumericSpec([1 1], ...
+        "LowerLimit", actLowerLimits(1:1), ...
+        "UpperLimit", actUpperLimits(1:1));
+
+obsInfoAng = rlNumericSpec([5 1]);
+actInfoAng = rlNumericSpec([3 1], ...
+        "LowerLimit", actLowerLimits(2:end), ...
+        "UpperLimit", actUpperLimits(2:end));
+
+obsInfoYaw.Name = "YawObservations";
+actInfoYaw.Name = "YawAction";
+obsInfoAng.Name = "AngObservations";
+actInfoAng.Name = "AngActions";
+
 
 %% --- Sample Time ---
 Ts = 0.01;
-
-%% --- RL Block Path ---
-agentBlk = mdl + "/RL Agent";

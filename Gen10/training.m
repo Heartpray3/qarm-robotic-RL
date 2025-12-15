@@ -35,18 +35,18 @@ agentOpts.LearningFrequency = 1;
 agentOpts.MaxMiniBatchPerEpoch = 1;
 
 % Neural network size
-initOpts = rlAgentInitializationOptions(NumHiddenUnit = 64);
-
+initOptsYaw = rlAgentInitializationOptions(NumHiddenUnit = 64);
+initOptsAng = rlAgentInitializationOptions(NumHiddenUnit = 128);
 % Create agents
-agentYaw = rlTD3Agent(obsInfoYaw, actInfoYaw, initOpts, agentOpts);
-agentAng = rlTD3Agent(obsInfoAng, actInfoAng, initOpts, agentOpts);
+agentYaw = rlTD3Agent(obsInfoYaw, actInfoYaw, initOptsYaw, agentOpts);
+agentAng = rlTD3Agent(obsInfoAng, actInfoAng, initOptsAng, agentOpts);
 
 %% ========== 4) TRAINING OPTIONS =============
 Tf = 3; 
 maxSteps = ceil(Tf/Ts);
 
 trainOpts = rlTrainingOptions(...
-    MaxEpisodes = 700, ...
+    MaxEpisodes = 1500, ...
     MaxStepsPerEpisode = maxSteps, ...
     ScoreAveragingWindowLength = 50, ...
     Verbose = false, ...

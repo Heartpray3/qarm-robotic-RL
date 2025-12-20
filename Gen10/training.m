@@ -8,6 +8,7 @@ configQArmRL;
 open_system(mdl);
 agentBlkYaw = mdl + '/RL Agent Yaw';
 agentBlkAng = mdl + '/RL Agent Angles';
+agentBlkHand= mdl + '/RL Agent Hand';
 
 % Simulink Environment Multi-Agent
 simEnv = rlSimulinkEnv(mdl, ...
@@ -35,11 +36,13 @@ agentOpts.LearningFrequency = 1;
 agentOpts.MaxMiniBatchPerEpoch = 1;
 
 % Neural network size
-initOptsYaw = rlAgentInitializationOptions(NumHiddenUnit = 64);
-initOptsAng = rlAgentInitializationOptions(NumHiddenUnit = 128);
+initOptsYaw = rlAgentInitializationOptions(NumHiddenUnit = 32);
+initOptsAng = rlAgentInitializationOptions(NumHiddenUnit = 64);
+initOptsHand = rlAgentInitializationOptions(NumHiddenUnit = 64);
 % Create agents
 agentYaw = rlTD3Agent(obsInfoYaw, actInfoYaw, initOptsYaw, agentOpts);
 agentAng = rlTD3Agent(obsInfoAng, actInfoAng, initOptsAng, agentOpts);
+agentHand = rlTD3Agent(obsInfoHand, actInfoHand, initOptsHand, agentOpts);
 
 %% ========== 4) TRAINING OPTIONS =============
 Tf = 3; 
@@ -54,10 +57,10 @@ trainOpts = rlTrainingOptions(...
     SaveAgentCriteria = "EpisodeReward", ...
     SaveAgentValue = 100);
 
-%% ========== 5) TRAIN BOTH AGENTS ============
+%% ========== 5) TRAIN ALL AGENTS ============
 disp("🚀 Training started...")
-stats = train([agentYaw, agentAng], simEnv, trainOpts);
+stats = train([agentYaw, agentAng, agentHand], simEnv, trainOpts);
 
 %% ========== 6) SAVE TRAINED AGENTS ==========
-save("TrainedAgents_Yaw_Ang.mat", "agentYaw", "agentAng");
+save("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
 disp("💾 Agents sauvegardés avec succès !");

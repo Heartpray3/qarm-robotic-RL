@@ -1,12 +1,30 @@
 %% ================= SimulateAgents.m =====================
 clear; clc; close all;
 
+rng(0);
 %% --- Load Shared Config & Model ---
 configQArmRL;
 open_system(mdl);
 
+agentOpts = rlTD3AgentOptions(...
+    SampleTime = Ts, ...
+    ExperienceBufferLength = 1e7, ...
+    MiniBatchSize = 256);
+
+agentOpts.ActorOptimizerOptions.LearnRate = 1e-4;
+agentOpts.ActorOptimizerOptions.GradientThreshold = 1;
+agentOpts.CriticOptimizerOptions(1).LearnRate = 1e-4;
+agentOpts.CriticOptimizerOptions(2).LearnRate = 1e-4;
+agentOpts.CriticOptimizerOptions(1).GradientThreshold = 1;
+agentOpts.CriticOptimizerOptions(2).GradientThreshold = 1;
+agentOpts.LearningFrequency = 1;
+agentOpts.MaxMiniBatchPerEpoch = 1;
+
+initOptsHand = rlAgentInitializationOptions(NumHiddenUnit = 64);
+agentHand = rlTD3Agent(obsInfoHand, actInfoHand, initOptsHand, agentOpts);
+
 %% --- Load Trained Agents ---
-load("TrainedAgents_Yaw_Ang.mat", "agentYaw", "agentAng");
+load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
 
 % Désactiver l'exploration (on veut exploiter la policy apprise)
 agentYaw.UseExplorationPolicy = false;
@@ -15,14 +33,14 @@ agentAng.UseExplorationPolicy = false;
 %% --- Create Multi-Agent Environment ---
 agentBlkYaw = mdl + '/RL Agent Yaw';
 agentBlkAng = mdl + '/RL Agent Angles';
+agentBlkHand= mdl + '/RL Agent Hand';
 
+% Simulink Environment Multi-Agent
 simEnv = rlSimulinkEnv(mdl, ...
-    [agentBlkYaw, agentBlkAng], ...
-    {obsInfoYaw,  obsInfoAng}, ...
-    {actInfoYaw,  actInfoAng});
-
+    [agentBlkYaw, agentBlkAng, agentBlkHand], ...
+    {obsInfoYaw,  obsInfoAng, obsInfoHand}, ...
+    {actInfoYaw,  actInfoAng, actInfoHand});
 simEnv.ResetFcn = @localResetFcn;
-% multiEnv = rlMultiAgentEnv(simEnv);
 
 %% --- Simulation Parameters ---
 Tf = 3;
@@ -30,21 +48,23 @@ maxSteps = ceil(Tf/Ts);
 simOpts = rlSimulationOptions(MaxSteps=maxSteps);
 
 %% --- SIMULATE TWO AGENTS TOGETHER ---
-simResult = sim([agentYaw, agentAng], simEnv, simOpts);
+simResult = sim([agentYaw, agentAng, agentHand], simEnv, simOpts);
 
 %% --- READ LOGS ---
 yawObs  = simResult(1).Observation.YawObservations;
 angObs  = simResult(2).Observation.AngObservations;
+handObs = simResult(3).Observation.HandObservations;
 
 yawData = yawObs.Data;
 angData = angObs.Data;
+handData = handObs.Data;
 time    = yawObs.Time;  % identique pour les deux
 
 %% ========= Extract Joint Angles ============
 ang1 = squeeze(yawData(2,1,:));     % yaw
 ang2 = squeeze(angData(3,1,:));     % first angle of agent 2
 ang3 = squeeze(angData(4,1,:));
-ang4 = squeeze(angData(5,1,:));
+ang4 = squeeze(handData(1,1,:));
 
 % target 3D position (normalement obs envoyée au 2e agent)
 target_az = squeeze(yawData(1, 1, :));
@@ -108,5 +128,32 @@ axis equal; view(3);
 colormap(jet);
 cb = colorbar;
 cb.Label.String = 'Time progression';
+
+%% ===== Plot EE Position vs Time (X, Y, Z) =====
+figure;
+
+% --- X ---
+subplot(3,1,1); hold on; grid on;
+plot(time, eePos(1,:), 'LineWidth', 1.5);
+yline(target_single(1), '--r', 'LineWidth', 1.2);
+ylabel('X (m)');
+title('End-Effector Position vs Target');
+legend('EE X', 'Target X');
+
+% --- Y ---
+subplot(3,1,2); hold on; grid on;
+plot(time, eePos(2,:), 'LineWidth', 1.5);
+yline(target_single(2), '--r', 'LineWidth', 1.2);
+ylabel('Y (m)');
+legend('EE Y', 'Target Y');
+
+% --- Z ---
+subplot(3,1,3); hold on; grid on;
+plot(time, eePos(3,:), 'LineWidth', 1.5);
+yline(target_single(3), '--r', 'LineWidth', 1.2);
+xlabel('Time (s)');
+ylabel('Z (m)');
+legend('EE Z', 'Target Z');
+
 
 disp("Simulation complete!");

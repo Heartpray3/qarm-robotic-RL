@@ -1,34 +1,18 @@
 %% ================= SimulateAgents.m =====================
 clear; clc; close all;
 
-rng(0);
+rng(10);
 %% --- Load Shared Config & Model ---
 configQArmRL;
 open_system(mdl);
 
-agentOpts = rlTD3AgentOptions(...
-    SampleTime = Ts, ...
-    ExperienceBufferLength = 1e7, ...
-    MiniBatchSize = 256);
-
-agentOpts.ActorOptimizerOptions.LearnRate = 1e-4;
-agentOpts.ActorOptimizerOptions.GradientThreshold = 1;
-agentOpts.CriticOptimizerOptions(1).LearnRate = 1e-4;
-agentOpts.CriticOptimizerOptions(2).LearnRate = 1e-4;
-agentOpts.CriticOptimizerOptions(1).GradientThreshold = 1;
-agentOpts.CriticOptimizerOptions(2).GradientThreshold = 1;
-agentOpts.LearningFrequency = 1;
-agentOpts.MaxMiniBatchPerEpoch = 1;
-
-initOptsHand = rlAgentInitializationOptions(NumHiddenUnit = 64);
-agentHand = rlTD3Agent(obsInfoHand, actInfoHand, initOptsHand, agentOpts);
-
 %% --- Load Trained Agents ---
-load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
+load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng", "agentHand");
 
 % Désactiver l'exploration (on veut exploiter la policy apprise)
 agentYaw.UseExplorationPolicy = false;
 agentAng.UseExplorationPolicy = false;
+agentHand.UseExplorationPolicy = false;
 
 %% --- Create Multi-Agent Environment ---
 agentBlkYaw = mdl + '/RL Agent Yaw';

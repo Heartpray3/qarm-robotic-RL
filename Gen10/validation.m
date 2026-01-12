@@ -1,25 +1,6 @@
 %% ===== SimulateAndPlotMetrics_MultiRun_WristZero.m =====
 clear; clc; close all;
 
-configQArmRL;
-
-agentOpts = rlTD3AgentOptions(...
-    SampleTime = Ts, ...
-    ExperienceBufferLength = 1e7, ...
-    MiniBatchSize = 256);
-
-agentOpts.ActorOptimizerOptions.LearnRate = 1e-4;
-agentOpts.ActorOptimizerOptions.GradientThreshold = 1;
-agentOpts.CriticOptimizerOptions(1).LearnRate = 1e-4;
-agentOpts.CriticOptimizerOptions(2).LearnRate = 1e-4;
-agentOpts.CriticOptimizerOptions(1).GradientThreshold = 1;
-agentOpts.CriticOptimizerOptions(2).GradientThreshold = 1;
-agentOpts.LearningFrequency = 1;
-agentOpts.MaxMiniBatchPerEpoch = 1;
-
-initOptsHand = rlAgentInitializationOptions(NumHiddenUnit = 64);
-agentHand = rlTD3Agent(obsInfoHand, actInfoHand, initOptsHand, agentOpts);
-
 %% ===== Experiment setup =====
 nRuns    = 10;
 baseSeed = 100;
@@ -34,10 +15,10 @@ configQArmRL;
 open_system(mdl);
 
 %% ===== Load trained agents =====
-load("TrainedAgents_Yaw_Ang_Hand.mat","agentYaw","agentAng");
+load("TrainedAgents_Yaw_Ang_Hand.mat","agentYaw","agentAng", "agentHand");
 agentYaw.UseExplorationPolicy = false;
 agentAng.UseExplorationPolicy = false;
-
+agentHand.UseExplorationPolicy = false;
 %% ===== Create environment =====
 agentBlkYaw = mdl + "/RL Agent Yaw";
 agentBlkAng = mdl + "/RL Agent Angles";

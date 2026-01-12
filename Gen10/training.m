@@ -62,5 +62,5 @@ disp("🚀 Training started...")
 stats = train([agentYaw, agentAng, agentHand], simEnv, trainOpts);
 
 %% ========== 6) SAVE TRAINED AGENTS ==========
-save("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
+save("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng", "agentHand");
 disp("💾 Agents sauvegardés avec succès !");

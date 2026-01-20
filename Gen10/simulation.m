@@ -7,23 +7,21 @@ configQArmRL;
 open_system(mdl);
 
 %% --- Load Trained Agents ---
-load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng", "agentHand");
+load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
 
 % Désactiver l'exploration (on veut exploiter la policy apprise)
 agentYaw.UseExplorationPolicy = false;
 agentAng.UseExplorationPolicy = false;
-agentHand.UseExplorationPolicy = false;
 
 %% --- Create Multi-Agent Environment ---
 agentBlkYaw = mdl + '/RL Agent Yaw';
 agentBlkAng = mdl + '/RL Agent Angles';
-agentBlkHand= mdl + '/RL Agent Hand';
 
 % Simulink Environment Multi-Agent
 simEnv = rlSimulinkEnv(mdl, ...
-    [agentBlkYaw, agentBlkAng, agentBlkHand], ...
-    {obsInfoYaw,  obsInfoAng, obsInfoHand}, ...
-    {actInfoYaw,  actInfoAng, actInfoHand});
+    [agentBlkYaw, agentBlkAng], ...
+    {obsInfoYaw,  obsInfoAng}, ...
+    {actInfoYaw,  actInfoAng});
 simEnv.ResetFcn = @localResetFcn;
 
 %% --- Simulation Parameters ---
@@ -32,23 +30,20 @@ maxSteps = ceil(Tf/Ts);
 simOpts = rlSimulationOptions(MaxSteps=maxSteps);
 
 %% --- SIMULATE TWO AGENTS TOGETHER ---
-simResult = sim([agentYaw, agentAng, agentHand], simEnv, simOpts);
+simResult = sim([agentYaw, agentAng], simEnv, simOpts);
 
 %% --- READ LOGS ---
 yawObs  = simResult(1).Observation.YawObservations;
 angObs  = simResult(2).Observation.AngObservations;
-handObs = simResult(3).Observation.HandObservations;
 
 yawData = yawObs.Data;
 angData = angObs.Data;
-handData = handObs.Data;
 time    = yawObs.Time;  % identique pour les deux
 
 %% ========= Extract Joint Angles ============
 ang1 = squeeze(yawData(2,1,:));     % yaw
 ang2 = squeeze(angData(3,1,:));     % first angle of agent 2
 ang3 = squeeze(angData(4,1,:));
-ang4 = squeeze(handData(1,1,:));
 
 % target 3D position (normalement obs envoyée au 2e agent)
 target_az = squeeze(yawData(1, 1, :));
@@ -70,13 +65,11 @@ target_single = [ ...
 yaw_deg      = rad2deg(ang1);
 shoulder_deg = rad2deg(ang2);
 elbow_deg    = rad2deg(ang3);
-wrist_deg    = rad2deg(ang4);
 
 figure; hold on; grid on;
 plot(time, yaw_deg);
 plot(time, shoulder_deg);
 plot(time, elbow_deg);
-plot(time, wrist_deg);
 xlabel('Time (s)');
 ylabel('Angle (deg)');
 title('Joint angles');
@@ -87,7 +80,7 @@ nSteps = numel(time);
 eePos  = zeros(3, nSteps);
 
 for k = 1:nSteps
-    phi = [ang1(k); ang2(k); ang3(k); ang4(k)];
+    phi = [ang1(k); ang2(k); ang3(k); 0];
     [p4, ~] = qarmForwardKinematics(phi);
     eePos(:,k) = p4;
 end

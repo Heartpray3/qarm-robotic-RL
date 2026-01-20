@@ -8,13 +8,12 @@ configQArmRL;
 open_system(mdl);
 agentBlkYaw = mdl + '/RL Agent Yaw';
 agentBlkAng = mdl + '/RL Agent Angles';
-agentBlkHand= mdl + '/RL Agent Hand';
 
 % Simulink Environment Multi-Agent
 simEnv = rlSimulinkEnv(mdl, ...
-    [agentBlkYaw, agentBlkAng, agentBlkHand], ...
-    {obsInfoYaw,  obsInfoAng, obsInfoHand}, ...
-    {actInfoYaw,  actInfoAng, actInfoHand});
+    [agentBlkYaw, agentBlkAng], ...
+    {obsInfoYaw,  obsInfoAng}, ...
+    {actInfoYaw,  actInfoAng});
 
 simEnv.ResetFcn = @localResetFcn;
 
@@ -42,10 +41,9 @@ initOptsHand = rlAgentInitializationOptions(NumHiddenUnit = 64);
 % Create agents
 agentYaw = rlTD3Agent(obsInfoYaw, actInfoYaw, initOptsYaw, agentOpts);
 agentAng = rlTD3Agent(obsInfoAng, actInfoAng, initOptsAng, agentOpts);
-agentHand = rlTD3Agent(obsInfoHand, actInfoHand, initOptsHand, agentOpts);
 
 %% ========== 4) TRAINING OPTIONS =============
-Tf = 3; 
+Tf = 4; 
 maxSteps = ceil(Tf/Ts);
 
 trainOpts = rlTrainingOptions(...
@@ -59,8 +57,8 @@ trainOpts = rlTrainingOptions(...
 
 %% ========== 5) TRAIN ALL AGENTS ============
 disp("🚀 Training started...")
-stats = train([agentYaw, agentAng, agentHand], simEnv, trainOpts);
+stats = train([agentYaw, agentAng], simEnv, trainOpts);
 
 %% ========== 6) SAVE TRAINED AGENTS ==========
-save("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng", "agentHand");
+save("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
 disp("💾 Agents sauvegardés avec succès !");

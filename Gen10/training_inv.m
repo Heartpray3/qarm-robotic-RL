@@ -7,15 +7,15 @@ mdl = "qArm_reverse_kin";
 %% --- Open and Initialize Environment ---
 open_system(mdl);
 
-agentBlkYaw = mdl + '/RL Agent Yaw';
+agentBlkYaw = mdl + '/RL Agent';
 agentBlkAng = mdl + '/RL Agent Angles';
 
 % Multi-agent Simulink environment
 simEnv = rlSimulinkEnv( ...
     mdl, ...
-    [agentBlkYaw, agentBlkAng], ...
-    {obsInfoYaw, obsInfoAng}, ...
-    {actInfoYaw, actInfoAng});
+    agentBlkAng, ...
+    obsInfoAng, ...
+    actInfoAng);
 
 simEnv.ResetFcn = @localResetFcn;
 
@@ -59,7 +59,7 @@ trainOpts = rlTrainingOptions( ...
     );
 %% --- Train ---
 disp("🚀 Training started...")
-stats = train([agentYaw, agentAng], simEnv, trainOpts);
+stats = train(agentAng, simEnv, trainOpts);
 
 %% --- Save Final Agents ---
 save("TrainedAgents_Yaw_Ang.mat", "agentYaw", "agentAng", "stats");

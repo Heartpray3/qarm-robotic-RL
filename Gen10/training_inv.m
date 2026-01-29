@@ -7,15 +7,14 @@ mdl = "qArm_reverse_kin";
 %% --- Open and Initialize Environment ---
 open_system(mdl);
 
-agentBlkYaw = mdl + '/RL Agent';
-agentBlkAng = mdl + '/RL Agent Angles';
+agentBlk = mdl + '/RL Agent Angles';
 
 % Multi-agent Simulink environment
 simEnv = rlSimulinkEnv( ...
     mdl, ...
-    agentBlkAng, ...
-    obsInfoAng, ...
-    actInfoAng);
+    agentBlk, ...
+    obsInfo, ...
+    actInfo);
 
 simEnv.ResetFcn = @localResetFcn;
 
@@ -39,13 +38,17 @@ agentOpts.LearningFrequency = 8;
 agentOpts.MaxMiniBatchPerEpoch = 4;
 
 % Network sizes
-initOptsYaw = rlAgentInitializationOptions(NumHiddenUnit = 32);
-initOptsAng = rlAgentInitializationOptions(NumHiddenUnit = 64);
+initOpts = rlAgentInitializationOptions(NumHiddenUnit = 128);
 
-agentYaw = rlTD3Agent(obsInfoYaw, actInfoYaw, initOptsYaw, agentOpts);
-agentAng = rlTD3Agent(obsInfoAng, actInfoAng, initOptsAng, agentOpts);
+agent = rlTD3Agent(obsInfo, actInfo, initOpts, agentOpts);
+
+p = gcp('nocreate');
+if ~isempty(p), delete(p); end
+parpool("local");
+
 
 %% --- Training Options ---
+
 maxSteps = 100;        % ajuste selon ta tâche
 maxEpisodes = 4500;    % ton objectif final
 
@@ -55,12 +58,15 @@ trainOpts = rlTrainingOptions( ...
     ScoreAveragingWindowLength = 100, ...
     Verbose = false, ...
     Plots = "training-progress", ...
-    UseParallel = false ...
+    UseParallel = true ...
     );
+
+trainOpts.ParallelizationOptions.Mode = "async";
+
 %% --- Train ---
 disp("🚀 Training started...")
-stats = train(agentAng, simEnv, trainOpts);
+stats = train(agent, simEnv, trainOpts);
 
 %% --- Save Final Agents ---
-save("TrainedAgents_Yaw_Ang.mat", "agentYaw", "agentAng", "stats");
+save("TrainedAgents_RLQARM.mat", "agent", "stats");
 disp("💾 Agents saved successfully.");

@@ -15,5 +15,5 @@ function sph = cart2polar(cart)
     azimuth = atan2(y, x);
     elevation = atan2(z, sqrt(x^2 + y^2));
 
-    sph = [r, azimuth, elevation];
+    sph = [r; azimuth; elevation];
 end

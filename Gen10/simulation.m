@@ -1,136 +1,142 @@
-%% ================= SimulateAgents.m =====================
+%% ================= SimulateAgents_SINGLE_OBS6_FIXEDORDER.m =====================
 clear; clc; close all;
-
 rng(10);
+
 %% --- Load Shared Config & Model ---
 configQArmRL;
 open_system(mdl);
 
-%% --- Load Trained Agents ---
-load("TrainedAgents_Yaw_Ang_Hand.mat", "agentYaw", "agentAng");
+%% --- Load Trained Agent (SINGLE) ---
+load("TrainedAgents_RLQARM.mat", "agent", "stats");
+agent.UseExplorationPolicy = false;
 
-% Désactiver l'exploration (on veut exploiter la policy apprise)
-agentYaw.UseExplorationPolicy = false;
-agentAng.UseExplorationPolicy = false;
-
-%% --- Create Multi-Agent Environment ---
-agentBlkYaw = mdl + '/RL Agent Yaw';
-agentBlkAng = mdl + '/RL Agent Angles';
-
-% Simulink Environment Multi-Agent
-simEnv = rlSimulinkEnv(mdl, ...
-    [agentBlkYaw, agentBlkAng], ...
-    {obsInfoYaw,  obsInfoAng}, ...
-    {actInfoYaw,  actInfoAng});
+%% --- Create SINGLE-Agent Environment ---
+agentBlk = mdl + "/RL Agent Angles";    % <-- seul agent
+simEnv   = rlSimulinkEnv(mdl, agentBlk, obsInfo, actInfo);
 simEnv.ResetFcn = @localResetFcn;
 
-%% --- Simulation Parameters ---
-Tf = 3;
-maxSteps = ceil(Tf/Ts);
-simOpts = rlSimulationOptions(MaxSteps=maxSteps);
+%% --- Simulation Options ---
+maxSteps = 300;
+simOpts  = rlSimulationOptions(MaxSteps=maxSteps);
 
-%% --- SIMULATE TWO AGENTS TOGETHER ---
-simResult = sim([agentYaw, agentAng], simEnv, simOpts);
+%% --- Simulate ---
+simResult = sim(agent, simEnv, simOpts);
 
-%% --- READ LOGS ---
-yawObs  = simResult(1).Observation.YawObservations;
-angObs  = simResult(2).Observation.AngObservations;
+%% --- READ OBS LOGS ---
+obsStruct = simResult.Observation;
+obsNames  = fieldnames(obsStruct);
+obsTS     = obsStruct.(obsNames{1});        % timeseries
 
-yawData = yawObs.Data;
-angData = angObs.Data;
-time    = yawObs.Time;  % identique pour les deux
+t = obsTS.Time;
+obsData = obsTS.Data;
 
-%% ========= Extract Joint Angles ============
-ang1 = squeeze(yawData(2,1,:));     % yaw
-ang2 = squeeze(angData(3,1,:));     % first angle of agent 2
-ang3 = squeeze(angData(4,1,:));
+% Normalise en [6 x T]
+if ndims(obsData) == 3
+    obsData = squeeze(obsData(:,1,:));
+end
+if size(obsData,1) ~= 6 && size(obsData,2) == 6
+    obsData = obsData.'; % au cas où ça arrive en [T x 6]
+end
+assert(size(obsData,1) == 6, "Observation attendue: 6 éléments. Taille reçue: %s", mat2str(size(obsData)));
 
-% target 3D position (normalement obs envoyée au 2e agent)
-target_az = squeeze(yawData(1, 1, :));
-target_r = squeeze(angData(1, 1, :));
-target_el = squeeze(angData(2, 1, :));
+%% --- INDICES CORRECTS ---
+% [az_t, r_t, r_c, el_t, az_c, el_c]
+az_t = obsData(1,:);
+r_t  = obsData(2,:);
+r_c  = obsData(3,:);
+el_t = obsData(4,:);
+az_c = obsData(5,:);
+el_c = obsData(6,:);
 
-r  = target_r(1);
-az = target_az(1);
-el = target_el(1);
+% Wrap azimuth (évite les sauts +/-pi)
+az_t = wrapToPi(az_t);
+az_c = wrapToPi(az_c);
 
-target_single = [ ...
-    r * cos(el) * cos(az);   % x
-    r * cos(el) * sin(az);   % y
-    r * sin(el)             % z
+%% --- Convert spherical -> Cartesian (ta convention cart2polar) ---
+target_xyz = [ ...
+    r_t .* cos(el_t) .* cos(az_t);
+    r_t .* cos(el_t) .* sin(az_t);
+    r_t .* sin(el_t)
 ];
 
+current_xyz = [ ...
+    r_c .* cos(el_c) .* cos(az_c);
+    r_c .* cos(el_c) .* sin(az_c);
+    r_c .* sin(el_c)
+];
 
-%% ===== Plot Joint Angles ======
-yaw_deg      = rad2deg(ang1);
-shoulder_deg = rad2deg(ang2);
-elbow_deg    = rad2deg(ang3);
+target_single = target_xyz(:,1);
 
-figure; hold on; grid on;
-plot(time, yaw_deg);
-plot(time, shoulder_deg);
-plot(time, elbow_deg);
-xlabel('Time (s)');
-ylabel('Angle (deg)');
-title('Joint angles');
-legend('Yaw','Shoulder','Elbow','Wrist');
+%% --- Erreur Euclidienne (doit matcher ta "precision") ---
+errXYZ = vecnorm(target_xyz - current_xyz, 2, 1);
 
-%% ===== Compute End-Effector Trajectory =====
-nSteps = numel(time);
-eePos  = zeros(3, nSteps);
+figure; grid on;
+plot(t, errXYZ, 'LineWidth', 1.5); hold on;
+yline(1e-3,'--r','1e-3');
+xlabel('Time (s)'); ylabel('||target-current|| (m)');
+title("Precision reconstruite depuis l'observation");
+legend('error XYZ','1e-3','Location','best');
 
-for k = 1:nSteps
-    phi = [ang1(k); ang2(k); ang3(k); 0];
-    [p4, ~] = qarmForwardKinematics(phi);
-    eePos(:,k) = p4;
-end
+%% --- Plot des 6 observations ---
+figure;
 
-%% ===== Plot 3D Trajectory =====
-N = size(eePos,2);
+subplot(3,1,1); hold on; grid on;
+plot(t, az_t, 'LineWidth', 1.5);
+plot(t, az_c, 'LineWidth', 1.5);
+xlabel('Time (s)'); ylabel('Azimuth (rad)');
+title('Azimuth: Target vs Current');
+legend('az\_t','az\_c');
+
+subplot(3,1,2); hold on; grid on;
+plot(t, r_t, 'LineWidth', 1.5);
+plot(t, r_c, 'LineWidth', 1.5);
+xlabel('Time (s)'); ylabel('r (m)');
+title('Radius: Target vs Current');
+legend('r\_t','r\_c');
+
+subplot(3,1,3); hold on; grid on;
+plot(t, el_t, 'LineWidth', 1.5);
+plot(t, el_c, 'LineWidth', 1.5);
+xlabel('Time (s)'); ylabel('Elevation (rad)');
+title('Elevation: Target vs Current');
+legend('el\_t','el\_c');
+
+%% --- Trajectoire 3D de la position courante + cible ---
+N = size(current_xyz, 2);
 cmap = colormap(jet(N));
 
-figure; hold on; grid on;
+figure; hold on; grid on; axis equal;
 for k = 1:N-1
-    plot3(eePos(1,k:k+1), eePos(2,k:k+1), eePos(3,k:k+1), ...
+    plot3(current_xyz(1,k:k+1), current_xyz(2,k:k+1), current_xyz(3,k:k+1), ...
         'Color', cmap(k,:), 'LineWidth', 2);
 end
-
-pTarget = plot3(target_single(1), target_single(2), target_single(3), ...
+plot3(target_single(1), target_single(2), target_single(3), ...
       'm*', 'MarkerSize', 12, 'LineWidth', 2);
 
 xlabel('X (m)'); ylabel('Y (m)'); zlabel('Z (m)');
-title('EE Trajectory vs Target');
-axis equal; view(3);
+title('EE (reconstructed) vs Target');
+view(3);
+cb = colorbar; cb.Label.String = 'Time progression';
 
-colormap(jet);
-cb = colorbar;
-cb.Label.String = 'Time progression';
-
-%% ===== Plot EE Position vs Time (X, Y, Z) =====
+%% --- EE Position vs Time (X,Y,Z) ---
 figure;
 
-% --- X ---
 subplot(3,1,1); hold on; grid on;
-plot(time, eePos(1,:), 'LineWidth', 1.5);
+plot(t, current_xyz(1,:), 'LineWidth', 1.5);
 yline(target_single(1), '--r', 'LineWidth', 1.2);
-ylabel('X (m)');
-title('End-Effector Position vs Target');
-legend('EE X', 'Target X');
+ylabel('X (m)'); title('End-Effector Position vs Target');
+legend('EE X','Target X');
 
-% --- Y ---
 subplot(3,1,2); hold on; grid on;
-plot(time, eePos(2,:), 'LineWidth', 1.5);
+plot(t, current_xyz(2,:), 'LineWidth', 1.5);
 yline(target_single(2), '--r', 'LineWidth', 1.2);
 ylabel('Y (m)');
-legend('EE Y', 'Target Y');
+legend('EE Y','Target Y');
 
-% --- Z ---
 subplot(3,1,3); hold on; grid on;
-plot(time, eePos(3,:), 'LineWidth', 1.5);
+plot(t, current_xyz(3,:), 'LineWidth', 1.5);
 yline(target_single(3), '--r', 'LineWidth', 1.2);
-xlabel('Time (s)');
-ylabel('Z (m)');
-legend('EE Z', 'Target Z');
+xlabel('Time (s)'); ylabel('Z (m)');
+legend('EE Z','Target Z');
 
-
-disp("Simulation complete!");
+disp("Simulation complete (single agent, obs order fixed)!");

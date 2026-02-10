@@ -1,3 +1,7 @@
+# --- Fichiers trop volumineux pour GitHub (100 MB max) ---
+simulation/TrainedAgents_RLQARM.mat
+Gen10/TrainedAgents_RLQARM.mat
+
 # --- Fichiers temporaires MATLAB ---
 *.asv
 *.m~
